@@ -2,4 +2,4 @@ name: BlueMapBreadcrumbs
 version: ${version}+${commit}
 main: org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs
 api-version: '1.21'
-github-repo: ProjectOwner/BlueMapBreadcrumbs
+github-repo: RegrowthMC/BlueMapBreadcrumbs
