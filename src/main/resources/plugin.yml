@@ -1,5 +1,5 @@
-name: ProjectName
+name: BlueMapBreadcrumbs
 version: ${version}+${commit}
-main: org.lushplugins.projectname.ProjectName
+main: org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs
 api-version: '1.21'
-github-repo: ProjectOwner/ProjectName
+github-repo: ProjectOwner/BlueMapBreadcrumbs
