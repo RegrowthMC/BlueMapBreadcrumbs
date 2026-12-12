@@ -15,15 +15,13 @@ repositories {
     mavenCentral()
     maven("https://oss.sonatype.org/content/groups/public/")
     maven("https://repo.papermc.io/repository/maven-public/") // Paper
+    maven("https://repo.bluecolored.de/releases") // BlueMap
 }
 
 dependencies {
     // Dependencies
     compileOnly("io.papermc.paper:paper-api:26.2.build.+")
-
-    // Soft Dependencies
-
-    // Libraries
+    compileOnly("de.bluecolored:bluemap-api:2.7.7")
 }
 
 java {
@@ -67,6 +65,7 @@ tasks {
         minecraftVersion("26.2")
 
         downloadPlugins {
+            modrinth("bluemap", "5.16-paper")
             modrinth("viaversion", "5.12.1")
             modrinth("viabackwards", "5.12.1")
         }

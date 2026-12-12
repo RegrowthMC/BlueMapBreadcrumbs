@@ -1,0 +1,5 @@
+tracking:
+  # Frequency in seconds to collect player locations
+  frequency: 10
+  # Duration in seconds to remember each location for
+  duration: 60
