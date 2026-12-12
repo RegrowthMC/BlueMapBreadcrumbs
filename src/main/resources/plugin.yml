@@ -3,5 +3,5 @@ version: ${version}+${commit}
 main: org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs
 api-version: '1.21'
 github-repo: RegrowthMC/BlueMapBreadcrumbs
-depends:
+depend:
   - BlueMap
