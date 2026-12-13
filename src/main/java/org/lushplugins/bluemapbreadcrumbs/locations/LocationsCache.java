@@ -5,6 +5,7 @@ import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
 import de.bluecolored.bluemap.api.markers.LineMarker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
+import de.bluecolored.bluemap.api.math.Color;
 import de.bluecolored.bluemap.api.math.Line;
 import org.bukkit.Location;
 import org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs;
@@ -28,7 +29,16 @@ public class LocationsCache {
 
     public Collection<Vector3d> get(UUID uuid) {
         Cache<Integer, Vector3d> cache = locations.get(uuid);
-        return cache != null ? cache.asMap().values() : Collections.emptyList();
+        if (cache == null) {
+            return Collections.emptyList();
+        }
+
+        // We create a separate list so that there are no concurrency issues
+        List<Map.Entry<Integer, Vector3d>> entries = new ArrayList<>(cache.asMap().entrySet());
+        return entries.stream()
+            .sorted(Comparator.comparingInt(Map.Entry<Integer, Vector3d>::getKey))
+            .map(Map.Entry::getValue)
+            .toList();
     }
 
     public void put(UUID uuid, Location location) {
@@ -39,7 +49,12 @@ public class LocationsCache {
                 Collection<Vector3d> points = get(uuid1);
                 String uuidString = uuid1.toString();
                 if (points.size() >= 2) {
-                    LineMarker marker = new LineMarker(uuidString, new Line(points));
+                    LineMarker marker = LineMarker.builder()
+                        .label(uuidString)
+                        .line(new Line(points))
+                        .lineColor(uuidToColor(uuid1))
+                        .depthTestEnabled(false)
+                        .build();
                     markers.put(uuidString, marker);
                 } else {
                     markers.remove(uuidString);
@@ -61,5 +76,15 @@ public class LocationsCache {
 
     public MarkerSet getMarkers() {
         return markers;
+    }
+
+    private static Color uuidToColor(UUID uuid) {
+        long bits = uuid.getMostSignificantBits() ^ uuid.getLeastSignificantBits();
+
+        int red = (int) ((bits >>> 16) & 0xFF);
+        int green = (int) ((bits >>> 8) & 0xFF);
+        int blue = (int) (bits & 0xFF);
+
+        return new Color(red, green, blue);
     }
 }
