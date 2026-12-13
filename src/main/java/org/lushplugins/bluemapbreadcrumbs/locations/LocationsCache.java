@@ -45,24 +45,11 @@ public class LocationsCache {
         int locationLifespan = BlueMapBreadcrumbs.getInstance().getConfigManager().getTrackingDuration();
         Cache<Integer, Vector3d> cache = this.locations.computeIfAbsent(uuid, (uuid1) -> CacheBuilder.newBuilder()
             .expireAfterWrite(Duration.ofSeconds(locationLifespan))
-            .removalListener((_) -> {
-                Collection<Vector3d> points = get(uuid1);
-                String uuidString = uuid1.toString();
-                if (points.size() >= 2) {
-                    LineMarker marker = LineMarker.builder()
-                        .label(uuidString)
-                        .line(new Line(points))
-                        .lineColor(uuidToColor(uuid1))
-                        .depthTestEnabled(false)
-                        .build();
-                    markers.put(uuidString, marker);
-                } else {
-                    markers.remove(uuidString);
-                }
-            })
+            .removalListener((_) -> refreshMarkers(uuid1))
             .build());
 
         cache.put(locationIndex++, new Vector3d(location.getX(), location.getY(), location.getZ()));
+        refreshMarkers(uuid);
     }
 
     public void invalidate(UUID uuid) {
@@ -76,6 +63,22 @@ public class LocationsCache {
 
     public MarkerSet getMarkers() {
         return markers;
+    }
+
+    public void refreshMarkers(UUID uuid) {
+        Collection<Vector3d> points = get(uuid);
+        String uuidString = uuid.toString();
+        if (points.size() >= 2) {
+            LineMarker marker = LineMarker.builder()
+                .label(uuidString)
+                .line(new Line(points))
+                .lineColor(uuidToColor(uuid))
+                .depthTestEnabled(false)
+                .build();
+            markers.put(uuidString, marker);
+        } else {
+            markers.remove(uuidString);
+        }
     }
 
     private static Color uuidToColor(UUID uuid) {
