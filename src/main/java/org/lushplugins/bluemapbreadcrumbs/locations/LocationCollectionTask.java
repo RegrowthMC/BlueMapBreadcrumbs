@@ -11,7 +11,11 @@ public class LocationCollectionTask extends BukkitRunnable {
     public void run() {
         LocationsCache cache = BlueMapBreadcrumbs.getInstance().getLocationsCache();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            cache.put(player.getUniqueId(), player.getLocation());
+            if (!BlueMapBreadcrumbs.getInstance().getConfigManager().shouldHidePlayer(player)) {
+                cache.add(player.getUniqueId(), player.getWorld(), player.getLocation());
+            } else {
+                cache.invalidate(player.getUniqueId());
+            }
         }
     }
 }

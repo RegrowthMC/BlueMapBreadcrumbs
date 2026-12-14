@@ -7,6 +7,7 @@ import org.lushplugins.bluemapbreadcrumbs.listener.PlayerListener;
 import org.lushplugins.bluemapbreadcrumbs.locations.LocationCollectionTask;
 import org.lushplugins.bluemapbreadcrumbs.locations.LocationsCache;
 import org.lushplugins.bluemapbreadcrumbs.config.ConfigManager;
+import org.lushplugins.bluemapbreadcrumbs.markers.BreadcrumbMarkers;
 
 public final class BlueMapBreadcrumbs extends JavaPlugin {
     private static BlueMapBreadcrumbs plugin;
@@ -21,7 +22,7 @@ public final class BlueMapBreadcrumbs extends JavaPlugin {
 
         this.locationsCache = new LocationsCache();
         BlueMapAPI.onEnable(api -> {
-            api.getMaps().forEach(map -> map.getMarkerSets().put("breadcrumbs", locationsCache.getMarkers()));
+            api.getMaps().forEach(map -> map.getMarkerSets().put(BreadcrumbMarkers.MARKER_SET_ID, BreadcrumbMarkers.newMarkerSet()));
         });
     }
 

@@ -1,3 +1,11 @@
+# A list of game modes that will prevent breadcrumbs from being displayed
+hidden-game-modes:
+  - "spectator"
+# Whether invisible players should display breadcrumbs
+hide-invisible: true
+# Whether players that are sneaking should display breadcrumbs
+hide-sneaking: true
+
 tracking:
   # Frequency in seconds to collect player locations
   frequency: 10
