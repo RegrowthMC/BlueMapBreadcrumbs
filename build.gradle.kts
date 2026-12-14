@@ -65,7 +65,7 @@ tasks {
         minecraftVersion("26.2")
 
         downloadPlugins {
-            modrinth("bluemap", "5.16-paper")
+            modrinth("bluemap", "5.31-paper")
             modrinth("viaversion", "5.12.1")
             modrinth("viabackwards", "5.12.1")
         }
