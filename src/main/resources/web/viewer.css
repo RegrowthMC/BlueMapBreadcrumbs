@@ -1,4 +1,5 @@
 details#bluemap-breadcrumbs-viewer {
+    box-sizing: border-box;
     position: absolute;
     right: 3.5rem;
     bottom: 1rem;
