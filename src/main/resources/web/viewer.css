@@ -1,8 +1,8 @@
 details#bluemap-breadcrumbs-viewer {
     position: absolute;
-    right: 1rem;
+    right: 3.5rem;
     bottom: 1rem;
-    max-width: min(19rem, calc(100vw - 2rem));
+    max-width: min(19rem, calc(100vw - 4.5rem));
     padding: .65rem .85rem;
     color: var(--theme-fg, #eee);
     background: var(--theme-bg, #20252b);
