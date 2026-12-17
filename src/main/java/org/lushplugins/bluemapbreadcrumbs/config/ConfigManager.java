@@ -1,5 +1,6 @@
 package org.lushplugins.bluemapbreadcrumbs.config;
 
+import de.bluecolored.bluemap.api.BlueMapAPI;
 import org.bukkit.GameMode;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -57,7 +58,10 @@ public class ConfigManager {
             return true;
         }
 
-        return getHiddenGameModes().contains(player.getGameMode());
+        return getHiddenGameModes().contains(player.getGameMode())
+            || BlueMapAPI.getInstance()
+                .map(api -> !api.getWebApp().getPlayerVisibility(player.getUniqueId()))
+                .orElse(false);
     }
 
     public int getTrackingFrequency() {
