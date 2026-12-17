@@ -10,6 +10,11 @@ supplies that limit, and it never increases server retention. BlueMap's existing
 marker-set switch still shows or hides the trails. Preferences are saved only
 when BlueMap allows cookies/local storage; otherwise they last for that page.
 
+On viewers exposing `registerSettingsSection`, the control joins the Settings
+menu and Reset All Settings also clears its saved preference. Stock BlueMap 5.31
+uses the popover instead; choose **All available** there to reset the window.
+The addon does not replace BlueMap's reset function.
+
 The addon installs its script and stylesheet through BlueMap's web API. It does
 not change BlueMap core or create another player-history endpoint. Older viewers
 without the addon continue to display ordinary server-retained line markers.

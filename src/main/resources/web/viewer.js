@@ -89,12 +89,15 @@
         LineMarker.prototype.updateFromData = wrapper;
 
         const document = window.document;
-        const panel = document.createElement("details");
+        const useSettingsSection = typeof app.registerSettingsSection === "function";
+        const panel = document.createElement(useSettingsSection ? "div" : "details");
         panel.id = "bluemap-breadcrumbs-viewer";
         panel.hidden = true;
-        const summary = document.createElement("summary");
-        summary.textContent = "Breadcrumbs";
-        panel.append(summary);
+        if (!useSettingsSection) {
+            const summary = document.createElement("summary");
+            summary.textContent = "Breadcrumbs";
+            panel.append(summary);
+        }
         const label = document.createElement("label");
         label.textContent = "Show history ";
         const select = document.createElement("select");
@@ -103,8 +106,18 @@
         const note = document.createElement("p");
         note.textContent = "Display only. The server controls what is collected and retained.";
         panel.append(note);
-        (document.getElementById("app") || document.body).append(panel);
+        const unregisterSection = useSettingsSection ? app.registerSettingsSection("bluemap-breadcrumbs", {
+            title: "Breadcrumbs", element: panel, reset
+        }) : undefined;
+        if (!useSettingsSection) (document.getElementById("app") || document.body).append(panel);
         let lastCap = null;
+
+        function reset() {
+            seconds = 0;
+            try { storage?.removeItem(STORAGE_KEY); } catch (_) { /* session-only */ }
+            refresh();
+            if (!select.disabled) select.value = "0";
+        }
 
         function refresh() {
             const set = currentSet();
@@ -168,6 +181,7 @@
                 window.clearInterval(timer);
                 app.events?.removeEventListener("bluemapMapChanged", refresh);
                 watchedSet?.removeEventListener?.("removed", refresh);
+                unregisterSection?.();
                 for (const marker of currentSet()?.markers.values() || []) {
                     const data = filter.original(marker);
                     if (data) { original.call(marker, data); marker.line.visible = true; }

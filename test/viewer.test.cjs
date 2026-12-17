@@ -75,7 +75,7 @@ test('browser storage failure/invalid preference defaults safely', () => {
     assert.equal(readPreference({getItem: () => '300'}), 300);
 });
 
-function browser(useCookies = true, preference = '60') {
+function browser(useCookies = true, preference = '60', removeThrows = false) {
     class Element {
         constructor(tag) { this.tag = tag; this.children = []; this.listeners = {}; this.hidden = false; }
         append(child) { this.children.push(child); child.parent = this; }
@@ -91,14 +91,20 @@ function browser(useCookies = true, preference = '60') {
         addEventListener(name, fn) { this.listeners[name] = fn; }, removeEventListener(name) { delete this.listeners[name]; }};
     const marker = new LineMarker(data(), set); set.markers.set('uuid', marker);
     const timers = new Map(); let nextTimer = 0, now = 0, reads = 0, writes = 0;
+    const stored = new Map([['bluemap-breadcrumbs-history-seconds', preference], ['unrelated-addon', 'keep']]);
+    const removed = [];
     const w = {BlueMap: {LineMarker}, performance: {now: () => now},
         bluemap: {settings: {useCookies}, mapViewer: {markers: {markerSets: new Map([['breadcrumbs', set]])}, redraw() {}}},
         document: {createElement: tag => new Element(tag), getElementById: () => appElement},
         setInterval(fn) { const id = ++nextTimer; timers.set(id, fn); return id; }, clearInterval(id) { timers.delete(id); }};
-    Object.defineProperty(w, 'localStorage', {get() { reads++; return {getItem: () => preference, setItem() { writes++; }}; }});
-    return {w, set, marker, timers, appElement, advance(time) { now = time; for (const fn of timers.values()) fn(); },
+    Object.defineProperty(w, 'localStorage', {get() { reads++; return {
+        getItem: key => stored.get(key) ?? null,
+        setItem(key, value) { writes++; stored.set(key, value); },
+        removeItem(key) { if (removeThrows) throw Error('blocked'); removed.push(key); stored.delete(key); }
+    }; }});
+    return {w, set, marker, timers, appElement, stored, removed, advance(time) { now = time; for (const fn of timers.values()) fn(); },
         get reads() { return reads; }, get writes() { return writes; },
-        get panel() { return appElement.children[0]; }, get select() { return this.panel.children[1].children[0]; }};
+        get panel() { return appElement.children[0]; }, get select() { return this.panel.children.find(child => child.tag === 'label').children[0]; }};
 }
 test('UI respects useCookies=false and gives each viewer an independent preference', () => {
     const a = browser(false, '1'), b = browser(true, '30'); install(a.w); install(b.w);
@@ -166,4 +172,46 @@ test('idle empty history stops its timer and new metadata resumes it', () => {
     b.set.markers.set('uuid', b.marker);
     b.marker.updateFromData(data(2, [1000, 0]));
     assert.equal(b.timers.size, 1);
+});
+
+function settingsHook(b) {
+    let section, disposed = 0;
+    b.w.bluemap.registerSettingsSection = (id, options) => {
+        assert.equal(id, 'bluemap-breadcrumbs');
+        section = options;
+        b.appElement.append(options.element);
+        return () => { disposed++; };
+    };
+    return {get section() { return section; }, get disposed() { return disposed; }};
+}
+test('optional settings section resets only its own preference and updates unchanged-cap UI', () => {
+    const b = browser(true, '30'), hook = settingsHook(b);
+    const nativeReset = () => {}; b.w.bluemap.resetSettings = nativeReset;
+    install(b.w);
+    assert.equal(hook.section.element.tag, 'div');
+    assert.equal(hook.section.element.children.some(child => child.tag === 'summary'), false);
+    assert.equal(b.select.value, '30'); assert.equal(b.marker._markerData.line.length, 2);
+    assert.equal(hook.section.reset(), undefined, 'reset is synchronous');
+    assert.equal(b.select.value, '0'); assert.equal(b.marker._markerData.line.length, 3);
+    assert.deepEqual(b.removed, ['bluemap-breadcrumbs-history-seconds']);
+    assert.equal(b.stored.get('unrelated-addon'), 'keep');
+    assert.equal(b.w.bluemap.resetSettings, nativeReset);
+    b.w.bluemapBreadcrumbsViewer.dispose();
+    assert.equal(hook.disposed, 1);
+});
+test('section reset still works for session-only preferences and blocked storage', () => {
+    for (const [cookies, blocked] of [[false, false], [true, true]]) {
+        const b = browser(cookies, '30', blocked), hook = settingsHook(b);
+        install(b.w); b.select.value = '30'; b.select.listeners.change();
+        hook.section.reset();
+        assert.equal(b.select.value, '0'); assert.equal(b.marker._markerData.line.length, 3);
+        assert.deepEqual(b.removed, []);
+        if (!cookies) assert.equal(b.reads, 0);
+    }
+});
+test('stock viewer retains the popover and never patches native reset', () => {
+    const b = browser(), nativeReset = () => {}; b.w.bluemap.resetSettings = nativeReset;
+    install(b.w);
+    assert.equal(b.panel.tag, 'details');
+    assert.equal(b.w.bluemap.resetSettings, nativeReset);
 });
