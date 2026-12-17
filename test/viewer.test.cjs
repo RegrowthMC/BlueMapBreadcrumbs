@@ -81,6 +81,8 @@ function browser(useCookies = true, preference = '60', removeThrows = false) {
         append(child) { this.children.push(child); child.parent = this; }
         replaceChildren() { this.children = []; }
         addEventListener(type, listener) { this.listeners[type] = listener; }
+        setAttribute(name, value) { (this.attributes ||= {})[name] = value; }
+        removeAttribute(name) { delete (this.attributes ||= {})[name]; }
         remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
     }
     class LineMarker {
@@ -104,18 +106,19 @@ function browser(useCookies = true, preference = '60', removeThrows = false) {
     }; }});
     return {w, set, marker, timers, appElement, stored, removed, advance(time) { now = time; for (const fn of timers.values()) fn(); },
         get reads() { return reads; }, get writes() { return writes; },
-        get panel() { return appElement.children[0]; }, get select() { return this.panel.children.find(child => child.tag === 'label').children[0]; }};
+        get panel() { return appElement.children[0]; }, get slider() { return this.panel.children.find(child => child.className === 'slider').children[1].children[0]; },
+        get value() { return this.panel.children.find(child => child.className === 'slider').children[0].children[0]; }};
 }
 test('UI respects useCookies=false and gives each viewer an independent preference', () => {
     const a = browser(false, '1'), b = browser(true, '30'); install(a.w); install(b.w);
     assert.equal(a.reads, 0); assert.equal(a.marker._markerData.line.length, 3);
     assert.equal(b.reads, 1); assert.equal(b.marker._markerData.line.length, 2);
-    a.select.value = '30'; a.select.listeners.change();
+    a.slider.value = '30'; a.slider.listeners.input(); a.slider.listeners.change();
     assert.equal(a.writes, 0); assert.equal(a.marker._markerData.line.length, 2);
 });
-test('unknown cap disables the selector; removing the marker set hides controls', () => {
+test('unknown cap disables the slider; removing the marker set hides controls', () => {
     const b = browser(); b.set.markers.clear(); install(b.w);
-    assert.equal(b.select.disabled, true); assert.equal(b.select.children[0].textContent, 'Awaiting trail data');
+    assert.equal(b.slider.disabled, true); assert.equal(b.value.textContent, 'Awaiting trail data');
     assert.equal(b.timers.size, 0);
     b.w.bluemap.mapViewer.markers.markerSets.clear(); b.set.listeners.removed();
     assert.equal(b.panel.hidden, true);
@@ -134,7 +137,7 @@ test('normal markers outside Breadcrumbs are untouched and lower caps update UI'
     const other = new b.w.BlueMap.LineMarker(data(), {data: {id: 'other'}});
     other.updateFromData(data()); assert.equal(other._markerData.line.length, 3);
     b.marker.updateFromData(data(2, [25000, 15000, 0], 20)); b.advance(0);
-    assert.equal(b.select.value, '20'); assert.equal(b.marker._markerData.line.length, 2);
+    assert.equal(b.slider.value, '20'); assert.equal(b.marker._markerData.line.length, 2);
 });
 
 test('points expire exactly at the server or viewer boundary', () => {
@@ -152,7 +155,7 @@ test('mixed frames obey a lower server cap before either line is redrawn', () =>
     b.set.markers.set('other-player', second);
     install(b.w);
     assert.equal(b.marker._markerData.line.length, 2);
-    assert.equal(b.select.value, '0');
+    assert.equal(b.slider.value, '60');
 });
 test('marker-set visibility is never enabled by the addon', () => {
     const b = browser(); b.set.visible = false;
@@ -190,9 +193,9 @@ test('optional settings section resets only its own preference and updates uncha
     install(b.w);
     assert.equal(hook.section.element.tag, 'div');
     assert.equal(hook.section.element.children.some(child => child.tag === 'summary'), false);
-    assert.equal(b.select.value, '30'); assert.equal(b.marker._markerData.line.length, 2);
+    assert.equal(b.slider.value, '30'); assert.equal(b.marker._markerData.line.length, 2);
     assert.equal(hook.section.reset(), undefined, 'reset is synchronous');
-    assert.equal(b.select.value, '0'); assert.equal(b.marker._markerData.line.length, 3);
+    assert.equal(b.slider.value, '60'); assert.equal(b.marker._markerData.line.length, 3);
     assert.deepEqual(b.removed, ['bluemap-breadcrumbs-history-seconds']);
     assert.equal(b.stored.get('unrelated-addon'), 'keep');
     assert.equal(b.w.bluemap.resetSettings, nativeReset);
@@ -202,9 +205,9 @@ test('optional settings section resets only its own preference and updates uncha
 test('section reset still works for session-only preferences and blocked storage', () => {
     for (const [cookies, blocked] of [[false, false], [true, true]]) {
         const b = browser(cookies, '30', blocked), hook = settingsHook(b);
-        install(b.w); b.select.value = '30'; b.select.listeners.change();
+        install(b.w); b.slider.value = '30'; b.slider.listeners.input(); b.slider.listeners.change();
         hook.section.reset();
-        assert.equal(b.select.value, '0'); assert.equal(b.marker._markerData.line.length, 3);
+        assert.equal(b.slider.value, '60'); assert.equal(b.marker._markerData.line.length, 3);
         assert.deepEqual(b.removed, []);
         if (!cookies) assert.equal(b.reads, 0);
     }
@@ -214,4 +217,50 @@ test('stock viewer retains the popover and never patches native reset', () => {
     install(b.w);
     assert.equal(b.panel.tag, 'details');
     assert.equal(b.w.bluemap.resetSettings, nativeReset);
+});
+
+test('range has an accessible name, native keyboard semantics and dynamic duration', () => {
+    const b = browser(true, '30'); install(b.w);
+    assert.equal(b.slider.type, 'range'); assert.equal(b.slider.min, '1');
+    assert.equal(b.slider.max, '60'); assert.equal(b.slider.step, '1');
+    assert.equal(b.slider.attributes['aria-label'], 'Show history');
+    assert.equal(b.slider.attributes['aria-describedby'], 'bluemap-breadcrumbs-note');
+    assert.equal(b.slider.attributes['aria-valuetext'], '30 seconds');
+    assert.equal(b.value.textContent, '30 sec');
+    assert.equal(b.slider.listeners.keydown, undefined, 'browser owns Arrow/Home/End handling');
+    b.slider.value = '60'; b.slider.listeners.input();
+    assert.equal(b.value.textContent, 'All (60 sec)');
+    assert.equal(b.slider.attributes['aria-valuetext'], 'All (60 sec)');
+});
+test('input previews without storage writes; change saves max as the All sentinel', () => {
+    const b = browser(true, '0'); install(b.w);
+    b.slider.value = '30'; b.slider.listeners.input();
+    assert.equal(b.marker._markerData.line.length, 2); assert.equal(b.writes, 0);
+    b.slider.listeners.change();
+    assert.equal(b.stored.get('bluemap-breadcrumbs-history-seconds'), '30');
+    b.slider.value = '60'; b.slider.listeners.input(); b.slider.listeners.change();
+    assert.equal(b.marker._markerData.line.length, 3);
+    assert.equal(b.stored.get('bluemap-breadcrumbs-history-seconds'), '0');
+    install(b.w);
+    assert.equal(b.slider.value, '60'); assert.equal(b.value.textContent, 'All (60 sec)');
+});
+test('one-second caps and cap changes keep range values valid', () => {
+    const b = browser(true, '15');
+    b.marker._markerData = data(1, [30000, 10000, 0], 60); install(b.w);
+    b.marker.updateFromData(data(2, [15000, 10000, 0], 20)); b.advance(0);
+    assert.equal(b.slider.value, '15'); assert.equal(b.slider.max, '20');
+    b.marker.updateFromData(data(3, [500, 0], 1)); b.advance(0);
+    assert.equal(b.slider.min, '1'); assert.equal(b.slider.max, '1'); assert.equal(b.slider.value, '1');
+    assert.equal(b.value.textContent, 'All (1 sec)');
+    assert.equal(b.marker._markerData.line.length, 2);
+});
+
+test('a temporary smaller server cap never replaces a fixed viewer preference with All', () => {
+    const b = browser(true, '30'); install(b.w);
+    b.marker.updateFromData(data(2, [19000, 10000, 0], 20)); b.advance(0);
+    assert.equal(b.slider.value, '20'); assert.equal(b.value.textContent, 'All (20 sec)');
+    assert.equal(b.stored.get('bluemap-breadcrumbs-history-seconds'), '30');
+    b.marker.updateFromData(data(3, [59000, 29000, 0], 60)); b.advance(0);
+    assert.equal(b.slider.value, '30'); assert.equal(b.value.textContent, '30 sec');
+    assert.equal(b.marker._markerData.line.length, 2);
 });

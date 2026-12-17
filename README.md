@@ -4,15 +4,16 @@ BlueMapBreadcrumbs displays recent player trails on BlueMap. The server controls
 collection and retention through `tracking.frequency` and `tracking.duration`
 (seconds) in `config.yml`; the existing hide settings still apply.
 
-The **Breadcrumbs** control in the map lets each viewer show a shorter history.
-**All available** uses the server limit. The control is unavailable until a trail
+The **Breadcrumbs** slider in the map lets each viewer show a shorter history.
+Its maximum, **All (N sec)**, shows the current server limit. Arrow keys adjust the
+window by one second; Home and End select the minimum and full window. The control is unavailable until a trail
 supplies that limit, and it never increases server retention. BlueMap's existing
 marker-set switch still shows or hides the trails. Preferences are saved only
 when BlueMap allows cookies/local storage; otherwise they last for that page.
 
 On viewers exposing `registerSettingsSection`, the control joins the Settings
 menu and Reset All Settings also clears its saved preference. Stock BlueMap 5.31
-uses the popover instead; choose **All available** there to reset the window.
+uses the popover instead; move the slider to **All (N sec)** there to reset the window.
 The addon does not replace BlueMap's reset function.
 
 The addon installs its script and stylesheet through BlueMap's web API. It does

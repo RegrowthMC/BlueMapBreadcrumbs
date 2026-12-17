@@ -98,25 +98,38 @@
             summary.textContent = "Breadcrumbs";
             panel.append(summary);
         }
-        const label = document.createElement("label");
-        label.textContent = "Show history ";
-        const select = document.createElement("select");
-        label.append(select);
-        panel.append(label);
+        const control = document.createElement("div");
+        control.className = "slider";
+        const label = document.createElement("div");
+        label.className = "label";
+        label.textContent = "Show history: ";
+        const value = document.createElement("span");
+        value.className = "value";
+        label.append(value);
+        control.append(label);
+        const track = document.createElement("label");
+        const slider = document.createElement("input");
+        slider.type = "range";
+        slider.min = "1";
+        slider.step = "1";
+        slider.setAttribute("aria-label", "Show history");
+        slider.setAttribute("aria-describedby", "bluemap-breadcrumbs-note");
+        track.append(slider);
+        control.append(track);
+        panel.append(control);
         const note = document.createElement("p");
+        note.id = "bluemap-breadcrumbs-note";
         note.textContent = "Display only. The server controls what is collected and retained.";
         panel.append(note);
         const unregisterSection = useSettingsSection ? app.registerSettingsSection("bluemap-breadcrumbs", {
             title: "Breadcrumbs", element: panel, reset
         }) : undefined;
         if (!useSettingsSection) (document.getElementById("app") || document.body).append(panel);
-        let lastCap = null;
 
         function reset() {
             seconds = 0;
             try { storage?.removeItem(STORAGE_KEY); } catch (_) { /* session-only */ }
             refresh();
-            if (!select.disabled) select.value = "0";
         }
 
         function refresh() {
@@ -138,41 +151,32 @@
                 if (validHistory(data)) cap = Math.min(cap, data.breadcrumbs.retentionSeconds);
             }
             currentCap = cap;
-            if (Number.isFinite(cap) && seconds > cap) seconds = cap;
             for (const marker of set.markers.values()) {
                 const data = filter.original(marker) || marker._markerData;
                 if (validHistory(data)) wrapper.call(marker, data);
             }
-            if (cap !== lastCap) {
-                lastCap = cap;
-                select.replaceChildren();
-                select.disabled = !Number.isFinite(cap);
-                if (select.disabled) {
-                    const option = document.createElement("option");
-                    option.textContent = "Awaiting trail data";
-                    select.append(option);
-                    return;
-                }
-                const choices = [0, ...[60, 300, 900, 3600].filter(value => value < cap)];
-                if (Number.isFinite(cap)) choices.push(cap);
-                if (seconds > 0 && !choices.includes(seconds)) choices.push(seconds);
-                choices.sort((a, b) => a - b);
-                for (const value of choices) {
-                    const option = document.createElement("option");
-                    option.value = String(value);
-                    option.textContent = value === 0 ? "All available (server limit)"
-                        : value % 60 === 0 ? `${value / 60} min` : `${value} sec`;
-                    select.append(option);
-                }
-                select.value = String(seconds);
+            slider.disabled = !Number.isFinite(cap);
+            if (slider.disabled) {
+                value.textContent = "Awaiting trail data";
+                slider.removeAttribute("aria-valuetext");
+            } else {
+                const shown = Math.min(seconds > 0 ? seconds : cap, cap);
+                slider.max = String(cap);
+                slider.value = String(shown);
+                value.textContent = shown === cap ? `All (${cap} sec)`
+                    : shown % 60 === 0 ? `${shown / 60} min` : `${shown} sec`;
+                slider.setAttribute("aria-valuetext", shown === cap
+                    ? `All (${cap} sec)` : `${shown} seconds`);
             }
             app.mapViewer.redraw();
         }
-        select.addEventListener("change", () => {
-            seconds = Number(select.value);
-            if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
-            try { storage?.setItem(STORAGE_KEY, String(seconds)); } catch (_) { /* session-only */ }
+        slider.addEventListener("input", () => {
+            const selected = Number(slider.value);
+            seconds = Number.isFinite(selected) && selected > 0 && selected < currentCap ? selected : 0;
             refresh();
+        });
+        slider.addEventListener("change", () => {
+            try { storage?.setItem(STORAGE_KEY, String(seconds)); } catch (_) { /* session-only */ }
         });
         app.events?.addEventListener("bluemapMapChanged", refresh);
         refresh();
