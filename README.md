@@ -1,0 +1,24 @@
+# BlueMapBreadcrumbs
+
+BlueMapBreadcrumbs displays recent player trails on BlueMap. The server controls
+collection and retention through `tracking.frequency` and `tracking.duration`
+(seconds) in `config.yml`; the existing hide settings still apply.
+
+The **Breadcrumbs** control in the map lets each viewer show a shorter history.
+**All available** uses the server limit. The control is unavailable until a trail
+supplies that limit, and it never increases server retention. BlueMap's existing
+marker-set switch still shows or hides the trails. Preferences are saved only
+when BlueMap allows cookies/local storage; otherwise they last for that page.
+
+The addon installs its script and stylesheet through BlueMap's web API. It does
+not change BlueMap core or create another player-history endpoint. Older viewers
+without the addon continue to display ordinary server-retained line markers.
+
+History filtering is a display preference, not access control: viewers receive
+the server-retained trail. Ages advance from receipt of a published snapshot;
+network delay or an initially cached response can delay visual expiry. Repeated
+or older frames do not reset the age of an already received trail. Server
+sampling, hiding and cache expiry keep their existing timing.
+
+Build with Java 25 using `./gradlew build shadowJar`. Run the dependency-free
+viewer checks with `node --test test/viewer.test.cjs` (Node 20 or newer).

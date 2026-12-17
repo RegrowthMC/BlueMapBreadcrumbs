@@ -1,0 +1,18 @@
+#bluemap-breadcrumbs-viewer {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    max-width: min(19rem, calc(100vw - 2rem));
+    padding: .65rem .85rem;
+    color: var(--theme-fg, #eee);
+    background: var(--theme-bg, #20252b);
+    border: 1px solid var(--theme-fg-light, #89919a);
+    border-radius: .35rem;
+    pointer-events: auto;
+    font-size: .9rem;
+}
+#bluemap-breadcrumbs-viewer[hidden] { display: none; }
+#bluemap-breadcrumbs-viewer summary { cursor: pointer; }
+#bluemap-breadcrumbs-viewer label { display: block; margin-top: .75rem; }
+#bluemap-breadcrumbs-viewer select { max-width: 100%; margin-top: .3rem; }
+#bluemap-breadcrumbs-viewer p { margin-bottom: 0; font-size: .8rem; }
