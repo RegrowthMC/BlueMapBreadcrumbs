@@ -36,3 +36,6 @@ jobs:
 
       - name: Build plugin
         run: ./gradlew shadowJar
+
+      - name: Test viewer history
+        run: node --test test/viewer.test.cjs

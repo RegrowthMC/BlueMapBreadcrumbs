@@ -1,0 +1,22 @@
+details#bluemap-breadcrumbs-viewer {
+    box-sizing: border-box;
+    position: absolute;
+    right: 3.5rem;
+    bottom: 1rem;
+    max-width: min(19rem, calc(100vw - 4.5rem));
+    padding: .65rem .85rem;
+    color: var(--theme-fg, #eee);
+    background: var(--theme-bg, #20252b);
+    border: 1px solid var(--theme-fg-light, #89919a);
+    border-radius: .35rem;
+    pointer-events: auto;
+    font: inherit;
+}
+#bluemap-breadcrumbs-viewer[hidden] { display: none; }
+#bluemap-breadcrumbs-viewer summary { cursor: pointer; }
+#bluemap-breadcrumbs-viewer input { font: inherit; }
+#bluemap-breadcrumbs-viewer input:focus-visible { outline: 2px solid var(--theme-fg, currentColor); outline-offset: 2px; }
+#bluemap-breadcrumbs-viewer p { margin: .5em; font: inherit; color: var(--theme-fg-light, inherit); }
+details#bluemap-breadcrumbs-viewer .slider { line-height: 2em; margin-top: .5em; }
+details#bluemap-breadcrumbs-viewer .value { float: right; }
+details#bluemap-breadcrumbs-viewer input { width: 100%; accent-color: var(--theme-fg, #eee); }
