@@ -8,6 +8,7 @@ import de.bluecolored.bluemap.api.markers.LineMarker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
 import de.bluecolored.bluemap.api.math.Color;
 import de.bluecolored.bluemap.api.math.Line;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs;
@@ -60,6 +61,8 @@ public class LocationsCache {
             return;
         }
 
+        String playerName = Bukkit.getOfflinePlayer(uuid).getName();
+        String label = playerName != null ? playerName : uuidString;
         BlueMapAPI.getInstance().flatMap(api -> api.getWorld(locations.worldName())).ifPresent(world -> {
             world.getMaps().forEach(map -> {
                 MarkerSet markers = map.getMarkerSets().get(BreadcrumbMarkers.MARKER_SET_ID);
@@ -70,7 +73,7 @@ public class LocationsCache {
                 Collection<Vector3d> points = get(uuid);
                 if (points.size() >= 2) {
                     LineMarker marker = LineMarker.builder()
-                        .label(uuidString)
+                        .label(label)
                         .line(new Line(points))
                         .lineColor(uuidToColor(uuid))
                         .depthTestEnabled(false)
