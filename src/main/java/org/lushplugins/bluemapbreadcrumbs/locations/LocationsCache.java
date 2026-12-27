@@ -49,6 +49,7 @@ public class LocationsCache {
     }
 
     public void clear() {
+        locations.keySet().forEach(BreadcrumbMarkers::removeBreadcrumbsFor);
         locations.clear();
     }
 
