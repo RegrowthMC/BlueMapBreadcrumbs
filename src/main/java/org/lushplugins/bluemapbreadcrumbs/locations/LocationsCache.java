@@ -11,6 +11,7 @@ import de.bluecolored.bluemap.api.math.Line;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 import org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs;
 import org.lushplugins.bluemapbreadcrumbs.markers.BreadcrumbMarkers;
 
@@ -25,21 +26,26 @@ public class LocationsCache {
         return locations != null ? locations.positions() : Collections.emptyList();
     }
 
+    public void add(Player player) {
+        add(player.getUniqueId(), player.getWorld(), player.getLocation(), player.getName());
+    }
+
     public void add(UUID uuid, World world, Location location) {
+        Player player = Bukkit.getPlayer(uuid);
+        add(uuid, world, location, player != null ? player.getName() : null);
+    }
+
+    private void add(UUID uuid, World world, Location location, String playerName) {
         int locationLifespan = BlueMapBreadcrumbs.getInstance().getConfigManager().getTrackingDuration();
 
-        this.locations.compute(uuid, (uuid1, locations) -> {
-                if (locations == null || !locations.worldName().equalsIgnoreCase(world.getName())) {
-                    return new Locations(
-                        world.getName(),
-                        locationLifespan,
-                        () -> refreshMarkers(uuid1)
-                    );
-                } else {
-                    return locations;
-                }
-            })
-            .add(location);
+        Locations trail = locations.compute(uuid, (id, current) -> {
+            if (current == null || !current.worldName().equalsIgnoreCase(world.getName())) {
+                return new Locations(world.getName(), locationLifespan, () -> refreshMarkers(id));
+            }
+            return current;
+        });
+        trail.playerName = playerName;
+        trail.add(location);
 
         refreshMarkers(uuid);
     }
@@ -61,8 +67,7 @@ public class LocationsCache {
             return;
         }
 
-        String playerName = Bukkit.getOfflinePlayer(uuid).getName();
-        String label = playerName != null ? playerName : uuidString;
+        String label = locations.playerName != null ? locations.playerName : uuidString;
         BlueMapAPI.getInstance().flatMap(api -> api.getWorld(locations.worldName())).ifPresent(world -> {
             world.getMaps().forEach(map -> {
                 MarkerSet markers = map.getMarkerSets().get(BreadcrumbMarkers.MARKER_SET_ID);
@@ -104,6 +109,7 @@ public class LocationsCache {
          * The world name associated to the list of positions
          */
         private final String worldName;
+        private String playerName;
         /**
          * A cache of positions, with an incrementing int key to order by
          */
