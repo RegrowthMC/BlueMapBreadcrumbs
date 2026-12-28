@@ -187,6 +187,45 @@ function settingsHook(b) {
     };
     return {get section() { return section; }, get disposed() { return disposed; }};
 }
+test('reinstall preserves elapsed time and accepts updates received while detached', () => {
+    const b = browser(true, '0');
+    b.marker._markerData = data(1, [1, 0], 2);
+    install(b.w);
+    b.advance(2000);
+    assert.equal(b.marker.line.visible, false);
+    install(b.w);
+    assert.equal(b.marker.line.visible, false);
+    b.marker.updateFromData(data(1, [1, 0], 2));
+    assert.equal(b.marker.line.visible, false);
+    b.w.bluemapBreadcrumbsViewer.dispose();
+    b.marker.updateFromData(data(2, [1, 0], 2));
+    install(b.w);
+    assert.equal(b.marker._markerData.breadcrumbs.frame, 2);
+    assert.equal(b.marker.line.visible, true);
+    b.advance(4000);
+    assert.equal(b.marker.line.visible, false);
+});
+test('a later add-on can keep forwarding updates across reinstall and disposal', () => {
+    const b = browser(true, '30'), hook = settingsHook(b);
+    install(b.w);
+    const first = b.w.bluemapBreadcrumbsViewer;
+    const proto = b.w.BlueMap.LineMarker.prototype, previous = proto.updateFromData;
+    const forward = function (raw) { return previous.call(this, raw); };
+    proto.updateFromData = forward;
+    b.marker.updateFromData(data(2));
+    assert.equal(b.marker._markerData.line.length, 2);
+
+    install(b.w);
+    b.slider.value = '60'; b.slider.listeners.input();
+    assert.equal(b.marker._markerData.line.length, 3);
+    first.dispose();
+    assert.equal(hook.disposed, 1);
+    b.w.bluemapBreadcrumbsViewer.dispose();
+    assert.equal(proto.updateFromData, forward);
+    b.marker.updateFromData(data(3));
+    assert.equal(b.marker._markerData.line.length, 3);
+    assert.equal(b.timers.size, 0);
+});
 test('optional settings section resets only its own preference and updates unchanged-cap UI', () => {
     const b = browser(true, '30'), hook = settingsHook(b);
     const nativeReset = () => {}; b.w.bluemap.resetSettings = nativeReset;
@@ -227,7 +266,12 @@ test('range has an accessible name, native keyboard semantics and dynamic durati
     assert.equal(b.slider.attributes['aria-describedby'], 'bluemap-breadcrumbs-note');
     assert.equal(b.slider.attributes['aria-valuetext'], '30 seconds');
     assert.equal(b.value.textContent, '30 sec');
-    assert.equal(b.slider.listeners.keydown, undefined, 'browser owns Arrow/Home/End handling');
+    for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Escape', 'Tab']) {
+        let stopped = false;
+        b.slider.listeners.keydown?.({key, stopPropagation() { stopped = true; },
+            preventDefault() { assert.fail('the browser handles range keys'); }});
+        assert.equal(stopped, key !== 'Escape' && key !== 'Tab', key);
+    }
     b.slider.value = '60'; b.slider.listeners.input();
     assert.equal(b.value.textContent, 'All (60 sec)');
     assert.equal(b.slider.attributes['aria-valuetext'], 'All (60 sec)');

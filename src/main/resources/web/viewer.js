@@ -12,8 +12,7 @@
             && h.agesMillis.every(age => Number.isFinite(age) && age >= 0);
     }
 
-    function createHistoryFilter(getSeconds, now = () => performance.now()) {
-        const frames = new WeakMap();
+    function createHistoryFilter(getSeconds, now = () => performance.now(), frames = new WeakMap()) {
         return {
             apply(marker, incoming) {
                 if (!validHistory(incoming)) {
@@ -61,19 +60,22 @@
         const app = window.bluemap;
         const LineMarker = window.BlueMap?.LineMarker;
         if (!app?.mapViewer?.markers || !LineMarker?.prototype?.updateFromData) return;
-        window.bluemapBreadcrumbsViewer?.dispose();
+        // Reinstalling the viewer must not give the same frame a new lifetime.
+        const frames = window.bluemapBreadcrumbsViewer?.dispose() ?? new WeakMap();
         let storage;
         try { if (app.settings?.useCookies) storage = window.localStorage; } catch (_) { /* session-only */ }
         let seconds = readPreference(storage);
         let currentCap = Infinity;
         const filter = createHistoryFilter(() => seconds > 0 ? Math.min(seconds, currentCap) : currentCap,
-            () => window.performance.now());
+            () => window.performance.now(), frames);
+        let disposed = false;
         let timer;
         let watchedSet;
         const original = LineMarker.prototype.updateFromData;
         const currentSet = () => app.mapViewer.markers.markerSets.get("breadcrumbs");
         const wrapper = function (data) {
-            if (this.parent?.data?.id !== "breadcrumbs") return original.call(this, data);
+            // A later add-on can still hold this wrapper after disposal.
+            if (disposed || this.parent?.data?.id !== "breadcrumbs") return original.call(this, data);
             if (!validHistory(data)) {
                 const wasFiltered = !!filter.original(this);
                 filter.apply(this, data);
@@ -170,6 +172,12 @@
             }
             app.mapViewer.redraw();
         }
+        slider.addEventListener("keydown", event => {
+            // BlueMap's map controls cancel native range navigation at the window.
+            if (event.key.startsWith("Arrow") || ["Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+                event.stopPropagation();
+            }
+        });
         slider.addEventListener("input", () => {
             const selected = Number(slider.value);
             seconds = Number.isFinite(selected) && selected > 0 && selected < currentCap ? selected : 0;
@@ -179,9 +187,15 @@
             try { storage?.setItem(STORAGE_KEY, String(seconds)); } catch (_) { /* session-only */ }
         });
         app.events?.addEventListener("bluemapMapChanged", refresh);
+        // BlueMap may have received a newer frame while the viewer was detached.
+        for (const marker of currentSet()?.markers.values() || []) {
+            if (frames.has(marker)) filter.apply(marker, marker._markerData);
+        }
         refresh();
         window.bluemapBreadcrumbsViewer = {
             dispose() {
+                if (disposed) return frames;
+                disposed = true;
                 window.clearInterval(timer);
                 app.events?.removeEventListener("bluemapMapChanged", refresh);
                 watchedSet?.removeEventListener?.("removed", refresh);
@@ -192,6 +206,7 @@
                 }
                 if (LineMarker.prototype.updateFromData === wrapper) LineMarker.prototype.updateFromData = original;
                 panel.remove();
+                return frames;
             }
         };
     }
