@@ -12,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.lushplugins.bluemapbreadcrumbs.BlueMapBreadcrumbs;
 import org.lushplugins.bluemapbreadcrumbs.markers.BreadcrumbMarkers;
+import org.lushplugins.bluemapbreadcrumbs.markers.BreadcrumbLineMarker;
 
 import java.time.Duration;
 import java.util.*;
@@ -67,14 +68,13 @@ public class LocationsCache {
                     return;
                 }
 
-                Collection<Vector3d> points = get(uuid);
+                List<Locations.Sample> samples = locations.samples();
+                Collection<Vector3d> points = samples.stream().map(Locations.Sample::position).toList();
                 if (points.size() >= 2) {
-                    LineMarker marker = LineMarker.builder()
-                        .label(uuidString)
-                        .line(new Line(points))
-                        .lineColor(uuidToColor(uuid))
-                        .depthTestEnabled(false)
-                        .build();
+                    LineMarker marker = new BreadcrumbLineMarker(uuidString, new Line(points), samples,
+                        locations.positionLifespan);
+                    marker.setLineColor(uuidToColor(uuid));
+                    marker.setDepthTestEnabled(false);
 
                     markers.put(uuidString, marker);
                 } else {
@@ -104,10 +104,14 @@ public class LocationsCache {
         /**
          * A cache of positions, with an incrementing int key to order by
          */
-        private final Cache<Integer, Vector3d> positions;
+        private final Cache<Integer, Sample> positions;
+        private final int positionLifespan;
+
+        public record Sample(Vector3d position, long collectedNanos) {}
 
         public Locations(String worldName, int positionLifespan, Runnable removalListener) {
             this.worldName = worldName;
+            this.positionLifespan = positionLifespan;
             this.positions = CacheBuilder.newBuilder()
                 .expireAfterWrite(Duration.ofSeconds(positionLifespan))
                 .removalListener((_) -> removalListener.run())
@@ -122,16 +126,20 @@ public class LocationsCache {
          * @return an ordered list of positions
          */
         public List<Vector3d> positions() {
-            // We create a separate list so that there are no concurrency issues
-            List<Map.Entry<Integer, Vector3d>> entries = new ArrayList<>(positions.asMap().entrySet());
+            return samples().stream().map(Sample::position).toList();
+        }
+
+        public List<Sample> samples() {
+            // Snapshot once so sample ages and line points have the same ordering.
+            List<Map.Entry<Integer, Sample>> entries = new ArrayList<>(positions.asMap().entrySet());
             return entries.stream()
-                .sorted(Comparator.comparingInt(Map.Entry<Integer, Vector3d>::getKey))
+                .sorted(Comparator.comparingInt(Map.Entry<Integer, Sample>::getKey))
                 .map(Map.Entry::getValue)
                 .toList();
         }
 
         public void add(Location location) {
-            positions.put(locationIndex++, new Vector3d(location.getX(), location.getY(), location.getZ()));
+            positions.put(locationIndex++, new Sample(new Vector3d(location.getX(), location.getY(), location.getZ()), System.nanoTime()));
         }
     }
 }
